@@ -1,0 +1,6 @@
+{
+  "name": "Empathia",
+  "description": "An empathetic AI companion and private sanctuary to relieve stress and sorrow through understanding conversations, built with React JavaScript and Socket.io integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "empathia-chatbot-backend",
+  "version": "1.0.0",
+  "description": "Express + Socket.IO + Redis chatbot backend for the Empathia fine-tuned TinyLlama model",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^5.6.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
