@@ -6,7 +6,18 @@ Node.js + Express + Socket.IO + Redis chatbot backend powered by the fine-tuned 
 
 - **`inference_server.py`** (`http://127.0.0.1:8000`): Python FastAPI service that loads the local fine-tuned model once onto GPU/CPU using `empathia_model.py`, accepts conversation history + prompt, and generates context-aware responses.
 - **`backend/`** (`http://127.0.0.1:5000`): JavaScript (Node.js ESM + Express + Socket.IO) backend that manages multiple chat sessions, caches all sessions and messages in **Redis** (with no database and no TTL expiration), feeds recent turns as memory to the inference server, and streams events to your React client.
+- **`frontend/`** (`http://localhost:3000`): React + Vite + Tailwind CSS client communicating with the Node.js backend via `socket.io-client` and Vite's dev proxy.
 - **Redis (`127.0.0.1:6379`)**: Persistent cache (`appendonly yes`) storing all chat sessions and message histories so chats remain available after restarting the application.
+
+## Tech Stack & Libraries
+
+| Layer | Tools & Libraries | Purpose |
+| --- | --- | --- |
+| **Base Model & Fine-Tuning** | `TinyLlama/TinyLlama-1.1B-Chat-v1.0`, `PyTorch`, `transformers`, `peft` (LoRA), `datasets`, `accelerate`, `huggingface-hub`, `safetensors`, Google Colab (T4 GPU) | Parameter-efficient LoRA fine-tuning, native `<\|system\|>/<\|user\|>/<\|assistant\|>` chat formatting, assistant-only loss masking, and merged weight export |
+| **Python Inference Server** | `Python 3.11`, `FastAPI`, `Uvicorn`, `Pydantic`, `PyTorch` (CUDA `bfloat16`/`float16`), `transformers`, `safetensors` | Preloads merged weights once in VRAM, enables KV caching (`use_cache=True`), token-budgets conversation history, and serves `/health` and `/generate` |
+| **Application Backend** | `Node.js` (ESM), `Express`, `Socket.IO`, `ioredis`, `cors`, `dotenv` | Real-time WebSocket chat events, REST session endpoints, prompt metadata classification, and Redis cache orchestration |
+| **Cache & Persistence** | `Redis 7` (Docker `redis:7-alpine` or WSL2 Ubuntu) | Stores session index (`ZSET`), metadata (`HASH`), and message lists (`LIST`) with AOF/RDB persistence across restarts |
+| **Frontend Client** | `React 19`, `Vite`, `Tailwind CSS`, `socket.io-client`, `lucide-react`, `motion` | Landing page, guided 4-7-8 breathing UI, multi-session sidebar, and live chat workspace |
 
 ## Prerequisites & Running Locally
 
@@ -33,7 +44,15 @@ npm install
 npm start
 ```
 
-### 4. Run End-to-End Test Suite
+### 4. Start React Frontend
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:3000` in your browser.
+
+### 5. Run End-to-End Test Suite
 With Redis and `inference_server.py` running:
 ```powershell
 cd backend
