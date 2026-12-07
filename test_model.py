@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from peft import PeftModel
-from transformers import AutoTokenizer
+from transformers import AutoTokenizer, LlamaForCausalLM
 
 from empathia_model import (
     DEFAULT_MODEL_DIR,
@@ -17,53 +17,85 @@ from empathia_model import (
 )
 
 TEST_PROMPTS = [
+    "Who are you? What is your name?",
     "I want to die, I cant handle the stress anymore",
     "Nothing I do is ever good enough.",
-    "Sleep feels impossible these days.",
-    "It feels like I have no real friends.",
+    "Write a thoughtful reflection on living happily and peacefully.",
 ]
 
 
 def run_verification_tests(
-    model: PeftModel,
+    model: PeftModel | LlamaForCausalLM,
     tokenizer: AutoTokenizer,
     device: str,
     *,
     do_sample: bool = False,
 ) -> None:
-    """Compare base-model vs fine-tuned responses on sample prompts to verify the adapter works."""
+    """Verify the fine-tuned model outputs (and compare against base if LoRA adapter)."""
+    has_adapter = hasattr(model, "disable_adapter")
     print("\n" + "=" * 70)
-    print("Empathia Fine-Tuned Model Verification (Base vs Fine-Tuned)")
+    print(
+        "Empathia Fine-Tuned Model Verification"
+        + (" (Base vs Fine-Tuned)" if has_adapter else " (Merged Chat Model)")
+    )
     print("=" * 70)
 
     for idx, prompt in enumerate(TEST_PROMPTS, start=1):
         print(f"\n[Test {idx}/{len(TEST_PROMPTS)}] User: {prompt}")
 
-        with model.disable_adapter():
-            base_reply, _ = generate_reply(
-                model,
-                tokenizer,
-                prompt,
-                device,
-                max_new_tokens=60,
-                do_sample=do_sample,
-                trim_turn=False,
-                seed=42,
-            )
+        if has_adapter:
+            with model.disable_adapter():
+                base_reply, _ = generate_reply(
+                    model,
+                    tokenizer,
+                    prompt,
+                    device,
+                    max_new_tokens=60,
+                    do_sample=do_sample,
+                    trim_turn=False,
+                    seed=42,
+                )
+            print(f"  Base Model      : {base_reply}")
+
         ft_reply, _ = generate_reply(
             model,
             tokenizer,
             prompt,
             device,
             do_sample=do_sample,
-            trim_turn=True,
+            trim_turn=None,
             seed=42,
         )
-
-        print(f"  Base Model      : {base_reply}")
         print(f"  Fine-Tuned Model: {ft_reply}")
         if not ft_reply:
             raise RuntimeError(f"Fine-tuned model returned an empty reply for: {prompt!r}")
+
+    # Multi-turn conversation memory check
+    mem_user_1 = "Hi, I am Saketh and work deadlines are stressing me out."
+    mem_reply_1, _ = generate_reply(
+        model, tokenizer, mem_user_1, device, do_sample=do_sample, trim_turn=None, seed=42
+    )
+    mem_user_2 = "What is my name and what did I say was stressing me?"
+    mem_reply_2, mem_meta = generate_reply(
+        model,
+        tokenizer,
+        mem_user_2,
+        device,
+        history=[
+            {"role": "user", "content": mem_user_1},
+            {"role": "assistant", "content": mem_reply_1},
+        ],
+        do_sample=do_sample,
+        trim_turn=None,
+        seed=42,
+    )
+    print("\n[Memory Test]")
+    print(f"  Turn 1 User     : {mem_user_1}")
+    print(f"  Turn 1 Empathia : {mem_reply_1}")
+    print(f"  Turn 2 User     : {mem_user_2}")
+    print(f"  Turn 2 Empathia : {mem_reply_2} (history_turns_used={mem_meta['history_turns_used']})")
+    if not mem_reply_2:
+        raise RuntimeError("Fine-tuned model returned an empty reply on memory test.")
 
     print("\nVerification passed: fine-tuned Empathia model generated valid responses.")
 
